@@ -1,8 +1,18 @@
 # Comparativa M1 · calcularTotal
 
 ## Herramientas usadas
-- **Herramienta A:** Antigravity (Google DeepMind) en la rama `solucion-antigravity`.
-- **Herramienta B:** ChatGPT/Codex (GPT-6-Luna Low) en esta sesión, en la rama `solucion-codex`.
+- **Herramienta A:** Antigravity (Google DeepMind) en la rama `solucion-antigravity` (commit `174db4e`).
+- **Herramienta B:** ChatGPT/Codex (GPT-6-Luna Low) en la rama `solucion-codex` (commit `4fa6604`).
+
+---
+
+## Prompt utilizado (idéntico en ambas herramientas)
+
+> Creá la función `calcularTotal(items)` en `web/src/carrito/calcularTotal.ts`.
+> Cada item tiene `{ precio: number; cantidad: number; descuento?: number }`, donde `descuento` va de 0 a 1.
+> Devolvé el total redondeado a 2 decimales.
+> Si alguna cantidad es negativa, lanzá un `Error` con el mensaje `"Cantidad inválida"`.
+> Agregá tests con Vitest para: carrito vacío, un producto con descuento y cantidad negativa.
 
 ---
 
@@ -49,6 +59,87 @@ El prompt contemplaba la validación de `cantidad < 0`, pero omitió varios caso
 1. **Rango de descuento inválido:** El enunciado indica *"donde descuento va de 0 a 1"*, pero no aclara qué ocurre si se envía un valor fuera de ese rango (por ejemplo `descuento = 1.5`, que provocaría un precio negativo, o `descuento = -0.2`, que incrementaría el precio artificialmente).
 2. **Precios negativos o no numéricos:** No se contempló validar si `precio < 0` o si vienen valores `NaN` / `null`.
 3. **Imprecisión de punto flotante acumulada:** Al sumar muchos productos con descuentos sucesivos, los errores de redondeo pueden acumularse si no se redondea al final de la suma total.
+
+---
+
+## Evidencia (fragmentos de código y resultados de tests)
+
+### Fragmento generado por Herramienta A (`solucion-antigravity` · `web/src/carrito/calcularTotal.ts`)
+
+```ts
+export interface ItemCarrito {
+  precio: number;
+  cantidad: number;
+  descuento?: number;
+}
+
+export function calcularTotal(items: ItemCarrito[]): number {
+  let total = 0;
+
+  for (const item of items) {
+    if (item.cantidad < 0) {
+      throw new Error('Cantidad inválida');
+    }
+
+    const descuento = item.descuento ?? 0;
+    const factorPrecio = 1 - descuento;
+    const subtotal = item.precio * item.cantidad * factorPrecio;
+
+    total += subtotal;
+  }
+
+  // Redondeo seguro a 2 decimales evitando imprecisiones de punto flotante IEEE 754
+  return Math.round((total + Number.EPSILON) * 100) / 100;
+}
+```
+
+### Resultado de tests · Herramienta A (`vitest run --reporter=verbose`)
+
+```text
+ ✓ web/src/carrito/calcularTotal.test.ts > calcularTotal > debe devolver 0 cuando el carrito está vacío 4ms
+ ✓ web/src/carrito/calcularTotal.test.ts > calcularTotal > debe calcular correctamente el total para un producto con descuento 0ms
+ ✓ web/src/carrito/calcularTotal.test.ts > calcularTotal > debe lanzar un Error con "Cantidad inválida" si alguna cantidad es negativa 1ms
+ ✓ web/src/carrito/calcularTotal.test.ts > calcularTotal > debe redondear el total final a 2 decimales 0ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Duration  704ms
+```
+
+### Fragmento generado por Herramienta B (`solucion-codex` · `web/src/carrito/calcularTotal.ts`)
+
+```ts
+export interface ItemCarrito {
+  precio: number;
+  cantidad: number;
+  descuento?: number;
+}
+
+export function calcularTotal(items: ItemCarrito[]): number {
+  const total = items.reduce((acumulado, item) => {
+    if (item.cantidad < 0 || item.precio < 0) {
+      throw new Error("Cantidad inválida");
+    }
+
+    return acumulado + item.precio * item.cantidad * (1 - (item.descuento ?? 0));
+  }, 0);
+
+  return Math.round((total + Number.EPSILON) * 100) / 100;
+}
+```
+
+### Resultado de tests · Herramienta B (`vitest run --reporter=verbose`)
+
+```text
+ ✓ web/src/carrito/calcularTotal.test.ts > calcularTotal > devuelve cero para un carrito vacío 4ms
+ ✓ web/src/carrito/calcularTotal.test.ts > calcularTotal > aplica el descuento y redondea el total a dos decimales 1ms
+ ✓ web/src/carrito/calcularTotal.test.ts > calcularTotal > lanza un error si alguna cantidad es negativa 2ms
+ ✓ web/src/carrito/calcularTotal.test.ts > calcularTotal > lanza un error si algún precio es negativo 1ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Duration  635ms
+```
 
 ---
 
